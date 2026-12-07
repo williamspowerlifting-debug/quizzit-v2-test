@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useApp } from "../store";
 import { Progress } from "../components/Progress";
 import { TranscriptEditor } from "../components/TranscriptEditor";
 import { Preview } from "../components/Preview";
+import "../components/VideoUpload.css";
 import { applyAiGaps, createSentences, createTimedSentences } from "./editor";
 import { importDriveVideo, importYoutube, uploadLocalVideo, extractYoutubeId } from "./video";
 import { splitIntoSentences } from "../utils";
@@ -22,6 +23,38 @@ function cleanFilename(filename: string) {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function detectVideoSource(value: string): "drive" | "youtube" | null {
+  if (!value.trim()) return null;
+
+  try {
+    const raw = value.trim();
+    const normalized = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)
+      ? raw
+      : `https://${raw}`;
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+
+    if (
+      host === "youtube.com" ||
+      host.endsWith(".youtube.com") ||
+      host === "youtu.be" ||
+      host === "youtube-nocookie.com"
+    ) return "youtube";
+
+    if (
+      host === "drive.google.com" ||
+      host.endsWith(".drive.google.com") ||
+      host === "docs.google.com"
+    ) {
+      return "drive";
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 function buildYoutubeSentences(segments: any[]) {
   const validSegments = segments.filter(
@@ -201,8 +234,11 @@ function buildYoutubeSentences(segments: any[]) {
 
 export function Builder() {
   const { teacher, activity, setActivity, video, setVideo } = useApp();
-  const [source, setSource] = useState<"local"|"drive"|"youtube">("local");
   const [url, setUrl] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const detectedSource = detectVideoSource(url);
   const [level, setLevel] = useState("B1");
   const [status, setStatus] = useState("Choose a video to begin.");
   const [progress, setProgress] = useState(0);
@@ -221,6 +257,24 @@ export function Builder() {
 }, [activity.lessonId]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [layout, setLayout] = useState<LayoutMode>(() => (localStorage.getItem("quizzit.builderLayout") as LayoutMode) || "stacked");
+
+  function selectVideoFile(file?: File) {
+    if (!file) return;
+
+    const looksLikeVideo =
+      file.type.startsWith("video/") ||
+      /\.(mp4|m4v|mov|webm|avi|mkv|mpeg|mpg)$/i.test(file.name);
+
+    if (!looksLikeVideo) {
+      setStatus("Please choose a video file.");
+      return;
+    }
+
+    setSelectedFile(file);
+    setUrl("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setStatus("Video selected. Ready to process.");
+  }
 
   const activityLoaded = !!video || !!activity.videoUrl;
   const hasGaps = useMemo(() => activity.sentences.some(s => s.words.some(w => w.isGap)), [activity.sentences]);
@@ -248,10 +302,13 @@ async function processVideo() {
   setProgress(2);
 
   try {
-    if (source === "local") {
-      const input = document.querySelector<HTMLInputElement>("#video-file");
-      const file = input?.files?.[0];
+    const source = selectedFile ? "local" : detectedSource;
+    if (!source) {
+      throw new Error("Choose a video file or paste a valid YouTube or Google Drive link.");
+    }
 
+    if (source === "local") {
+      const file = selectedFile;
       if (!file) throw new Error("Please choose a video file.");
 
       const title = cleanFilename(file.name) || "New Listening Activity";
@@ -534,15 +591,114 @@ setStatus("Gaps generated.");
 
   return <div className="builder">
     {!activityLoaded ? <section className="card upload-card">
-      <div className="section-head"><div><h1>{activity.name}</h1><p className="muted">Create a listening gap-fill activity.</p></div></div>
-      <label>Activity name<input value={activity.name} onChange={e=>setActivity(a=>({...a,name:e.target.value}))}/></label>
-      <div className="source-tabs">
-        <button className={source==="local"?"active":""} onClick={()=>setSource("local")}>Upload video</button>
-        <button className={source==="drive"?"active":""} onClick={()=>setSource("drive")}>Google Drive</button>
-        <button className={source==="youtube"?"active":""} onClick={()=>setSource("youtube")}>YouTube</button>
+      <div className="section-head">
+        <div>
+          <h1>{activity.name}</h1>
+          <p className="muted">Create a listening gap-fill activity.</p>
+        </div>
       </div>
-      {source==="local" ? <input id="video-file" type="file" accept="video/*" /> : <input placeholder={source==="drive"?"Paste Google Drive link":"Paste YouTube link"} value={url} onChange={e=>setUrl(e.target.value)} />}
-      <button className="primary big" disabled={busy} onClick={processVideo}>{busy ? "Processing…" : "Process video"}</button>
+
+      <label>
+        Activity name
+        <input
+          value={activity.name}
+          onChange={e => setActivity(a => ({ ...a, name: e.target.value }))}
+        />
+      </label>
+
+      <div
+        className={`video-dropzone${isDragging ? " dragging" : ""}${selectedFile ? " has-file" : ""}`}
+        role="button"
+        tabIndex={0}
+        onClick={() => fileInputRef.current?.click()}
+        onKeyDown={e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+        onDragEnter={e => { e.preventDefault(); setIsDragging(true); }}
+        onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={e => {
+          e.preventDefault();
+          const nextTarget = e.relatedTarget;
+          if (!(nextTarget instanceof Node) || !e.currentTarget.contains(nextTarget)) {
+            setIsDragging(false);
+          }
+        }}
+        onDrop={e => {
+          e.preventDefault();
+          setIsDragging(false);
+          selectVideoFile(e.dataTransfer.files?.[0]);
+        }}
+      >
+        <input
+          ref={fileInputRef}
+          className="video-file-input"
+          type="file"
+          accept="video/*,.mp4,.m4v,.mov,.webm,.avi,.mkv"
+          onClick={e => e.stopPropagation()}
+          onChange={e => selectVideoFile(e.target.files?.[0])}
+        />
+        <div className="video-dropzone-icon" aria-hidden="true">⇧</div>
+        {selectedFile ? (
+          <>
+            <strong>{selectedFile.name}</strong>
+            <span>{(selectedFile.size / (1024 * 1024)).toFixed(1)} MB · Ready to upload</span>
+          </>
+        ) : (
+          <>
+            <strong>Drop your video here</strong>
+            <span>or click to browse your device</span>
+            <small>Choose a video file from your computer</small>
+          </>
+        )}
+      </div>
+
+      {selectedFile && (
+        <button
+          type="button"
+          className="clear-video-file"
+          onClick={() => {
+            setSelectedFile(null);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+          }}
+        >
+          Remove selected file
+        </button>
+      )}
+
+      <div className="upload-divider"><span>OR PASTE A VIDEO LINK</span></div>
+      <input
+        className="video-link-input"
+        type="url"
+        placeholder="Paste a YouTube or Google Drive link"
+        value={url}
+        onChange={e => {
+          setUrl(e.target.value);
+          if (selectedFile) setSelectedFile(null);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+        }}
+        autoComplete="url"
+      />
+
+      {url.trim() && (
+        <div className={`detected-source${detectedSource ? " detected" : " not-detected"}`}>
+          {detectedSource === "youtube"
+            ? "✓ YouTube link detected"
+            : detectedSource === "drive"
+              ? "✓ Google Drive link detected"
+              : "Paste a valid YouTube or Google Drive link"}
+        </div>
+      )}
+
+      <button
+        className="primary big"
+        disabled={busy || (!selectedFile && !url.trim())}
+        onClick={processVideo}
+      >
+        {busy ? "Processing…" : selectedFile ? "Upload and process video" : "Process video link"}
+      </button>
       {progress>0 && <Progress value={progress} message={status}/>} 
     </section> : <>
       <section className="activity-loaded-head card">
