@@ -1,0 +1,126 @@
+/* Unified video source picker */
+.video-dropzone {
+  position: relative;
+  display: flex;
+  min-height: 190px;
+  margin: 18px 0 10px;
+  padding: 28px 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed #b9c5ad;
+  border-radius: 14px;
+  background: #fafcf7;
+  color: #172012;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+
+.video-dropzone:hover,
+.video-dropzone.dragging {
+  border-color: #83b92d;
+  background: #f2f9e8;
+}
+
+.video-dropzone.dragging {
+  transform: scale(1.01);
+}
+
+.video-dropzone.has-file {
+  border-style: solid;
+  border-color: #83b92d;
+  background: #f5faed;
+}
+
+.video-dropzone:focus-visible {
+  outline: 3px solid rgba(184, 239, 74, .65);
+  outline-offset: 3px;
+}
+
+.video-dropzone-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8f5d2;
+  color: #426d13;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.video-dropzone strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.video-dropzone span,
+.video-dropzone small {
+  color: #687363;
+}
+
+.video-dropzone small {
+  font-size: 12px;
+}
+
+.video-file-input {
+  display: none;
+}
+
+.clear-video-file {
+  display: block;
+  margin: 0 auto 12px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: #65705e;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.upload-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 12px;
+  color: #899184;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.upload-divider::before,
+.upload-divider::after {
+  height: 1px;
+  flex: 1;
+  background: #e3e8dd;
+  content: "";
+}
+
+.video-link-input {
+  width: 100%;
+}
+
+.detected-source {
+  margin: 8px 0 14px;
+  font-size: 13px;
+}
+
+.detected-source.detected {
+  color: #477a17;
+}
+
+.detected-source.not-detected {
+  color: #9a6b22;
+}
+
+@media (max-width: 600px) {
+  .video-dropzone {
+    min-height: 160px;
+    padding: 22px 14px;
+  }
+}
