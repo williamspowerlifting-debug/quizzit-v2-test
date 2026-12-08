@@ -95,9 +95,24 @@ export function Student({ lessonId }: { lessonId?: string } = {}) {
     const hasGaps = sentence.words.some(w => w.isGap);
     return <section className="card student-card">
       <div className="section-head"><div><h1>{activity.name}</h1><p className="muted">Sentence {index + 1} of {activity.sentences.length}</p></div></div>
-      <div className="student-progress-dots">{activity.sentences.map((_, i) => <button key={i} type="button" className={`progress-dot ${i < index ? "done" : ""} ${i === index ? "current" : ""}`} onClick={() => { setIndex(i); setReplayKey(k => k + 1); }} aria-label={`Sentence ${i + 1}`} />)}</div>
       <TimedMedia key={`${replayKey}-${index}`} source={activity.videoMode} videoUrl={activity.videoUrl} youtubeVideoId={activity.youtubeVideoId} sentence={sentence} autoPlay />
-      <div className="student-sentence">
+
+<div className="student-progress-dots">
+  {activity.sentences.map((_, i) => (
+    <button
+      key={i}
+      type="button"
+      className={`progress-dot ${i < index ? "done" : ""} ${i === index ? "current" : ""}`}
+      onClick={() => {
+        setIndex(i);
+        setReplayKey(k => k + 1);
+      }}
+      aria-label={`Sentence ${i + 1}`}
+    />
+  ))}
+</div>
+
+<div className="student-sentence">
         {gapEntries(sentence).map(({ word, gapIndex, wordIndex }) => {
           if (!word.isGap) return <span key={wordIndex}>{word.text}</span>;
           const key = `${index}:${gapIndex}`;
