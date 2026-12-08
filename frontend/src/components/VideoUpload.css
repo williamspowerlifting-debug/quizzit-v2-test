@@ -124,4 +124,20 @@
     min-height: 160px;
     padding: 22px 14px;
   }
+  /* Quizzit green video processing button */
+button.primary.big {
+  background-color: #83b92d;
+  border-color: #83b92d;
+  color: #ffffff;
+}
+
+button.primary.big:hover:not(:disabled) {
+  background-color: #6f9f23;
+  border-color: #6f9f23;
+}
+
+button.primary.big:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 }
