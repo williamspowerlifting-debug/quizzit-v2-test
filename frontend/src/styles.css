@@ -32,3 +32,23 @@ button{background:#e9ede5;color:#263020;padding:9px 13px;border-radius:9px}butto
 .feedback-correct-ans { color:#176b38; }
 .feedback-wrong-ans { color:#a12b2b; }
 .preview-modal .gap-input,.student-card .gap-input { min-width:90px; width:110px; display:inline-block; margin:0 4px; }
+
+/* Quizzit branded video processing button */
+button.process-video-button,
+button.process-video-button:disabled {
+  background: #b8ef4a !important;
+  background-color: #b8ef4a !important;
+  color: #172012 !important;
+  border: 0 !important;
+  opacity: 1;
+}
+
+button.process-video-button:hover:not(:disabled) {
+  background: #a6dc3e !important;
+  background-color: #a6dc3e !important;
+}
+
+button.process-video-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
