@@ -39,7 +39,7 @@ function AppInner() {
   async function openActivity(id: string) {
     try {
       const raw = await (await import("./api")).api.loadActivity(
-        teacher.id,
+        teacher!.id,
         id
       );
 
