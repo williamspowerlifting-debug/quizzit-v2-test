@@ -124,20 +124,24 @@
     min-height: 160px;
     padding: 22px 14px;
   }
-  /* Quizzit green video processing button */
-button.primary.big {
-  background-color: #83b92d;
-  border-color: #83b92d;
-  color: #ffffff;
+/* Quizzit green video processing button */
+button.process-video-button,
+button.process-video-button:disabled {
+  background: #83b92d !important;
+  background-color: #83b92d !important;
+  border-color: #83b92d !important;
+  color: #ffffff !important;
+  opacity: 1;
 }
 
-button.primary.big:hover:not(:disabled) {
-  background-color: #6f9f23;
-  border-color: #6f9f23;
+button.process-video-button:hover:not(:disabled) {
+  background: #6f9f23 !important;
+  background-color: #6f9f23 !important;
+  border-color: #6f9f23 !important;
 }
 
-button.primary.big:disabled {
-  opacity: 0.55;
+button.process-video-button:disabled {
   cursor: not-allowed;
+  opacity: 0.6;
 }
 }
