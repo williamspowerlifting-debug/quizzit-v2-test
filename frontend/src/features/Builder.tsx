@@ -693,7 +693,7 @@ setStatus("Gaps generated.");
       )}
 
       <button
-        className="primary big"
+        className="primary big process-video-button"
         disabled={busy || (!selectedFile && !url.trim())}
         onClick={processVideo}
       >
