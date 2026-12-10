@@ -106,11 +106,11 @@ export const api = {
   transcribeStatus: (jobId: string) =>
     request<any>("/transcribe-status?jobId=" + encodeURIComponent(jobId)),
 
-  generateGaps: (transcript: string, level: string) =>
-    request<{ sections: { sentence: string; answers: string[] }[] }>("/generate-gaps", {
-      method: "POST",
-      body: JSON.stringify({ transcript, level }),
-    }),
+ generateGaps: (sentences: string[], level: string) =>
+  request<{ sections: { sentence: string; answers: string[] }[] }>("/generate-gaps", {
+    method: "POST",
+    body: JSON.stringify({ sentences, level }),
+  }),
 
   createClassroom: (name: string) =>
     request<{ classroomId: string; code: string }>("/create-classroom", {
