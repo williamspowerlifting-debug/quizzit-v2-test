@@ -56,62 +56,24 @@ export function applyAiGaps(
     return sentences;
   }
 
-  const normalise = (text: string) =>
-    text
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .replace(/[.!?,;:]+$/g, "");
+  return sentences.map((sentence, index) => {
+    const section = aiSections[index];
 
-  return sentences.map(sentence => {
-    const sentenceText = normalise(sentence.text);
-
-    // First try an exact sentence match.
-    let match = aiSections.find(
-      x => normalise(x.sentence) === sentenceText,
-    );
-
-    // If the AI has replaced the selected word(s) with _____,
-    // match the remaining words instead.
-    if (!match) {
-      match = aiSections.find(x => {
-        const aiText = normalise(x.sentence);
-
-        if (!aiText.includes("_____")) return false;
-
-        const aiParts = aiText
-          .split("_____")
-          .map(part => part.trim())
-          .filter(Boolean);
-
-        if (!aiParts.length) return false;
-
-        let position = 0;
-
-        return aiParts.every(part => {
-          const found = sentenceText.indexOf(part, position);
-
-          if (found === -1) return false;
-
-          position = found + part.length;
-          return true;
-        });
-      });
+    if (!section || !Array.isArray(section.answers)) {
+      return sentence;
     }
 
-    if (!match) return sentence;
-
     const answers = new Set(
-      (match.answers || [])
+      section.answers
         .filter(Boolean)
         .map(answerKey),
     );
 
     return {
       ...sentence,
-      words: sentence.words.map(w => ({
-        ...w,
-        isGap: answers.has(answerKey(w.text)),
+      words: sentence.words.map(word => ({
+        ...word,
+        isGap: answers.has(answerKey(word.text)),
       })),
     };
   });
