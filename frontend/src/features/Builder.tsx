@@ -503,7 +503,7 @@ async function processVideo() {
     setBusy(true); setStatus("AI is selecting gaps…");
     try {
       const result = await api.generateGaps(
-  activity.sentences.map(s => s.text).join(" "),
+  activity.sentences.map(s => s.text),
   level
 );
 
