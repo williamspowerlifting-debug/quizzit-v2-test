@@ -130,7 +130,12 @@ export function Preview({ activity, onClose }: { activity: Activity; onClose: ()
 
       {sentence ? <>
         <TimedMedia
-          key={`${replayKey}-${index}`}
+          key={
+            activity.videoMode === "youtube" || activity.youtubeVideoId
+              ? undefined
+              : `${replayKey}-${index}`
+          }
+          playbackKey={replayKey}
           source={activity.videoMode}
           videoUrl={activity.videoUrl}
           youtubeVideoId={activity.youtubeVideoId}
