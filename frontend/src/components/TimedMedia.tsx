@@ -41,6 +41,7 @@ export function TimedMedia({
   sentence,
   autoPlay = true,
   onReady,
+  playbackKey,
 }: {
   source?: VideoSource | null;
   videoUrl?: string;
@@ -48,6 +49,7 @@ export function TimedMedia({
   sentence: Sentence;
   autoPlay?: boolean;
   onReady?: () => void;
+  playbackKey?: number;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const youtubeHostRef = useRef<HTMLDivElement | null>(null);
@@ -295,7 +297,7 @@ export function TimedMedia({
       clearReadinessTimer();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sentence.start, sentence.end, isYoutube, autoPlay]);
+    }, [sentence.start, sentence.end, isYoutube, autoPlay, playbackKey]);
 
   if (isYoutube) {
     return (
