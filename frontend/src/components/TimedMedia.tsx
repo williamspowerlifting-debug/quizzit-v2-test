@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useRef } from "react";
 import type { Sentence, VideoSource } from "../types";
 
 let youtubeApiPromise: Promise<void> | null = null;
@@ -14,17 +15,23 @@ function loadYouTubeApi(): Promise<void> {
       if (typeof previous === "function") previous();
       resolve();
     };
+
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     script.async = true;
     script.onerror = () => reject(new Error("YouTube player could not be loaded."));
     document.head.appendChild(script);
   });
+
   return youtubeApiPromise;
 }
 
 function validTiming(sentence: Sentence) {
-  return Number.isFinite(sentence.start) && Number.isFinite(sentence.end) && (sentence.end as number) > (sentence.start as number);
+  return (
+    Number.isFinite(sentence.start) &&
+    Number.isFinite(sentence.end) &&
+    (sentence.end as number) > (sentence.start as number)
+  );
 }
 
 export function TimedMedia({
@@ -46,7 +53,11 @@ export function TimedMedia({
   const youtubeHostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<any>(null);
   const stopTimerRef = useRef<number | null>(null);
-  const [youtubeError, setYoutubeError] = useState("");
+  const readinessTimerRef = useRef<number | null>(null);
+  const onReadyRef = useRef(onReady);
+  const readyReportedRef = useRef(false);
+
+  onReadyRef.current = onReady;
 
   const isYoutube = source === "youtube" || !!youtubeVideoId;
 
@@ -57,9 +68,37 @@ export function TimedMedia({
     }
   }
 
+  function clearReadinessTimer() {
+    if (readinessTimerRef.current !== null) {
+      window.clearInterval(readinessTimerRef.current);
+      readinessTimerRef.current = null;
+    }
+  }
+
+  function reportReady() {
+    if (readyReportedRef.current) return;
+    readyReportedRef.current = true;
+    onReadyRef.current?.();
+  }
+
+  function startHtml5StopTimer() {
+    const v = videoRef.current;
+    if (!v || !validTiming(sentence)) return;
+
+    const end = sentence.end as number;
+
+    stopTimerRef.current = window.setInterval(() => {
+      if (v.currentTime >= end) {
+        v.pause();
+        clearStopTimer();
+      }
+    }, 50);
+  }
+
   function playTimedHtml5() {
     const v = videoRef.current;
     if (!v) return;
+
     clearStopTimer();
 
     if (validTiming(sentence)) {
@@ -68,124 +107,216 @@ export function TimedMedia({
 
     if (!autoPlay) return;
 
-    // Match the original Quizzit behaviour: start muted so browser autoplay
-    // policies allow playback, then restore sound shortly afterwards.
     v.muted = true;
+
     const promise = v.play();
+
     if (promise !== undefined) {
       promise.then(() => {
         window.setTimeout(() => {
           if (videoRef.current === v) v.muted = false;
         }, 200);
       }).catch(() => {
-        // Browser autoplay can still be blocked. The controls remain available.
+        // Browser autoplay can still be blocked. Controls remain available.
       });
     }
 
-    if (validTiming(sentence)) {
-      const end = sentence.end as number;
-      stopTimerRef.current = window.setInterval(() => {
-        if (v.currentTime >= end) {
-          v.pause();
+    startHtml5StopTimer();
+  }
+
+  function startYoutubeStopTimer(player: any) {
+    if (!validTiming(sentence)) return;
+
+    const end = sentence.end as number;
+
+    clearStopTimer();
+
+    stopTimerRef.current = window.setInterval(() => {
+      try {
+        if (player.getCurrentTime() >= end) {
+          player.pauseVideo();
           clearStopTimer();
         }
-      }, 50);
-    }
+      } catch {
+        // Player may be closing.
+      }
+    }, 75);
+  }
+
+  function waitForYoutubeContent(player: any) {
+    clearReadinessTimer();
+
+    if (!autoPlay) return;
+
+    const target = validTiming(sentence) ? (sentence.start as number) : 0;
+
+    // A small positive threshold avoids treating an untouched player clock
+    // as proof that the video has started.
+    const threshold = Math.max(0.35, target - 0.75);
+
+    let previousTime = -1;
+    let advancingChecks = 0;
+
+    readinessTimerRef.current = window.setInterval(() => {
+      try {
+        if (player.getPlayerState() !== 1) {
+          previousTime = -1;
+          advancingChecks = 0;
+          return;
+        }
+
+        const currentTime = player.getCurrentTime();
+
+        if (!Number.isFinite(currentTime) || currentTime < threshold) {
+          previousTime = currentTime;
+          advancingChecks = 0;
+          return;
+        }
+
+        if (
+          previousTime >= 0 &&
+          currentTime > previousTime &&
+          currentTime - previousTime < 1
+        ) {
+          advancingChecks += 1;
+        } else {
+          advancingChecks = 0;
+        }
+
+        previousTime = currentTime;
+
+        // Require several consecutive clock advances before revealing text.
+        if (advancingChecks >= 2) {
+          clearReadinessTimer();
+          reportReady();
+          startYoutubeStopTimer(player);
+        }
+      } catch {
+        // Player may still be loading or closing.
+      }
+    }, 150);
   }
 
   function playTimedYoutube() {
     const player = playerRef.current;
     if (!player) return;
+
     clearStopTimer();
+    clearReadinessTimer();
+    readyReportedRef.current = false;
 
     const start = validTiming(sentence) ? (sentence.start as number) : 0;
-    const end = validTiming(sentence) ? (sentence.end as number) : null;
+
     player.seekTo(start, true);
 
     if (!autoPlay) return;
+
     player.mute();
     player.playVideo();
+
     window.setTimeout(() => {
-      try { player.unMute(); } catch { /* ignore */ }
+      try {
+        player.unMute();
+      } catch {
+        // Ignore if the player is not ready.
+      }
     }, 200);
 
-    if (end !== null) {
-      stopTimerRef.current = window.setInterval(() => {
-        try {
-          if (player.getCurrentTime() >= end) {
-            player.pauseVideo();
-            clearStopTimer();
-          }
-        } catch { /* player may be closing */ }
-      }, 75);
-    }
+    waitForYoutubeContent(player);
   }
 
-  // Create the YouTube player once for the activity.
   useEffect(() => {
     let cancelled = false;
+
     if (!isYoutube || !youtubeVideoId || !youtubeHostRef.current) return;
 
-    loadYouTubeApi().then(() => {
-      if (cancelled || !youtubeHostRef.current) return;
-      const YT = (window as any).YT;
-      playerRef.current?.destroy?.();
-      playerRef.current = new YT.Player(youtubeHostRef.current, {
-        videoId: youtubeVideoId,
-        playerVars: {
-          playsinline: 1,
-          rel: 0,
-          origin: window.location.origin,
-        },
-        events: {
-          onReady: () => {
-            if (cancelled) return;
-            onReady?.();
-            playTimedYoutube();
+    loadYouTubeApi()
+      .then(() => {
+        if (cancelled || !youtubeHostRef.current) return;
+
+        const YT = (window as any).YT;
+
+        playerRef.current?.destroy?.();
+
+        playerRef.current = new YT.Player(youtubeHostRef.current, {
+          videoId: youtubeVideoId,
+          playerVars: {
+            playsinline: 1,
+            rel: 0,
+            origin: window.location.origin,
           },
-          onError: () => setYoutubeError("YouTube video is unavailable or cannot be embedded."),
-        },
+          events: {
+            onReady: () => {
+              if (cancelled) return;
+              playTimedYoutube();
+            },
+            onError: () => {
+              console.error("YouTube video is unavailable or cannot be embedded.");
+            },
+          },
+        });
+      })
+      .catch(error => {
+        console.error("Could not load YouTube player.", error);
       });
-    }).catch(e => {
-      if (!cancelled) setYoutubeError(e instanceof Error ? e.message : "Could not load YouTube player.");
-    });
 
     return () => {
       cancelled = true;
       clearStopTimer();
-      try { playerRef.current?.pauseVideo?.(); } catch { /* ignore */ }
-      try { playerRef.current?.destroy?.(); } catch { /* ignore */ }
+      clearReadinessTimer();
+
+      try {
+        playerRef.current?.pauseVideo?.();
+      } catch {
+        // Ignore during cleanup.
+      }
+
+      try {
+        playerRef.current?.destroy?.();
+      } catch {
+        // Ignore during cleanup.
+      }
+
       playerRef.current = null;
     };
     // Player identity is the activity/video, not the sentence.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isYoutube, youtubeVideoId]);
 
-  // Every sentence change seeks to its own timing and starts again.
   useEffect(() => {
     if (isYoutube) {
       if (playerRef.current) playTimedYoutube();
     } else {
       playTimedHtml5();
     }
-    return clearStopTimer;
+
+    return () => {
+      clearStopTimer();
+      clearReadinessTimer();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sentence.start, sentence.end, isYoutube, autoPlay]);
 
   if (isYoutube) {
-    return <div className="timed-media timed-media-youtube">
-      <div ref={youtubeHostRef} className="video-player" />
-      {youtubeError && <div className="status error">{youtubeError}</div>}
-    </div>;
+    return (
+      <div className="timed-media timed-media-youtube">
+        <div ref={youtubeHostRef} className="video-player" />
+      </div>
+    );
   }
 
-  return <video
-    ref={videoRef}
-    className="video-player"
-    controls
-    playsInline
-    preload="metadata"
-    src={videoUrl}
-    onLoadedMetadata={() => { onReady?.(); playTimedHtml5(); }}
-  />;
+  return (
+    <video
+      ref={videoRef}
+      className="video-player"
+      controls
+      playsInline
+      preload="metadata"
+      src={videoUrl}
+      onLoadedMetadata={() => {
+        reportReady();
+        playTimedHtml5();
+      }}
+    />
+  );
 }
