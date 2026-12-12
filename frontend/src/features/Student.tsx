@@ -156,14 +156,19 @@ export function Student({ lessonId }: { lessonId?: string } = {}) {
         </div>
 
         <TimedMedia
-          key={currentMediaKey}
-          source={activity.videoMode}
-          videoUrl={activity.videoUrl}
-          youtubeVideoId={activity.youtubeVideoId}
-          sentence={sentence}
-          autoPlay
-          onReady={() => setReadyMediaKey(currentMediaKey)}
-        />
+  key={
+    activity.videoMode === "youtube" || activity.youtubeVideoId
+      ? undefined
+      : currentMediaKey
+  }
+  playbackKey={replayKey}
+  source={activity.videoMode}
+  videoUrl={activity.videoUrl}
+  youtubeVideoId={activity.youtubeVideoId}
+  sentence={sentence}
+  autoPlay
+  onReady={() => setReadyMediaKey(currentMediaKey)}
+/>
 
         <div className="student-progress-dots">
           {activity.sentences.map((_, i) => (
